@@ -12,6 +12,8 @@ const check=async()=>{for(const width of [1440,390]){await page.setViewportSize(
 await page.goto(url);await check();
 await fill('email','admin@example.test');await fill('password','Demo-pass-42');await button('Sign in');
 await page.waitForSelector('nav');await check();
+assert.equal(await page.getByRole("button",{name:"Complete",exact:true}).count(),0);
+await page.getByText(/Complete after/).first().waitFor();
 await page.locator('.slots > button').first().click();
 await page.locator(':popover-open form button').click();
 await page.waitForSelector('aside');await check();

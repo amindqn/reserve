@@ -66,12 +66,16 @@ func history(h: i64, db: sqlite.Database, user: str): str:
                 )
             )
             if json.Get(user, "role") == "admin":
-                buttons += form(
-                    "appointments/status",
-                    hidden("id", id) + hidden("status", "completed"),
-                    "Complete",
-                    "quiet"
-                )
+                if json.GetInt(item, "ended") == 0:
+                    buttons += "<small>Complete after " + cell(item, "finish") + " UTC</small>"
+                else:
+                    buttons += form(
+                        "appointments/status",
+                        hidden("id", id) + hidden("status", "completed"),
+                        "Complete",
+                        "quiet"
+                    )
+                end
             end
         end
         rows += "<tr><td>" + cell(item, "start") + " – " + str.Substr(

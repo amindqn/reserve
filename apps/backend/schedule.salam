@@ -22,7 +22,9 @@ end
 func appointments(h: i64, db: sqlite.Database, user: str): str:
     ret query(
         db,
-        "SELECT json_group_array(json_object('id',id,'name',name,'email',email,'start',start,'finish',finish,'status',status,'cents',cents)) FROM (SELECT p.*,s.name,u.email FROM appointments p JOIN users u ON u.id=p.user_id JOIN services s ON s.id=p.service WHERE (?1='admin' OR p.user_id=?2) AND (instr(lower(s.name||' '||u.email||' '||p.start),lower(?3))>0) AND (?4='' OR p.status=?4) ORDER BY start DESC LIMIT 20 OFFSET max(0,CAST(?5 AS INTEGER))*20)",
+        "SELECT json_group_array(json_object('id',id,'name',name,'email',email,'start',start,'finish',finish,'ended'," +
+            APPOINTMENT_ENDED +
+            ",'status',status,'cents',cents)) FROM (SELECT p.*,s.name,u.email FROM appointments p JOIN users u ON u.id=p.user_id JOIN services s ON s.id=p.service WHERE (?1='admin' OR p.user_id=?2) AND (instr(lower(s.name||' '||u.email||' '||p.start),lower(?3))>0) AND (?4='' OR p.status=?4) ORDER BY start DESC LIMIT 20 OFFSET max(0,CAST(?5 AS INTEGER))*20)",
         json.Get(user, "role"),
         json.Get(user, "id"),
         http.Query(h, "q"),
@@ -110,20 +112,48 @@ func domain(h: i64, db: sqlite.Database, user: str, path: str, method: str):
         end
         if path == "/api/v1/appointments/status":
             state := field(h, "status")
+            id := field(h, "id")
+            if state != "cancelled" and state != "completed":
+                fail(h, 400, "VALIDATION_ERROR", "Choose cancelled or completed")
+                ret
+            end
             if state != "cancelled" and not admin:
                 fail(h, 403, "FORBIDDEN", "Administrator required")
                 ret
             end
             result := query(
                 db,
-                "UPDATE appointments SET status=?1 WHERE id=?2 AND (?3='admin' OR user_id=?4) AND status='confirmed' AND (?1='cancelled' OR (?1='completed' AND unixepoch(finish)<=unixepoch())) RETURNING '{}'",
+                "UPDATE appointments SET status=?1 WHERE id=?2 AND (?3='admin' OR user_id=?4) AND status='confirmed' AND (?1='cancelled' OR (?1='completed' AND " +
+                    APPOINTMENT_ENDED + ")) RETURNING '{}'",
                 state,
-                field(h, "id"),
+                id,
                 json.Get(user, "role"),
                 uid
             )
             if result == "":
-                fail(h, 409, "CONFLICT", "Appointment cannot be changed")
+                if state == "completed":
+                    finish := query(
+                        db,
+                        "SELECT finish FROM appointments WHERE id=? AND status='confirmed' AND NOT (" +
+                            APPOINTMENT_ENDED + ")",
+                        id
+                    )
+                    if finish != "":
+                        fail(
+                            h,
+                            409,
+                            "APPOINTMENT_NOT_ENDED",
+                            "You can complete this appointment after " + finish + " UTC."
+                        )
+                        ret
+                    end
+                end
+                fail(
+                    h,
+                    409,
+                    "CONFLICT",
+                    "This appointment is no longer available to change. Refresh the schedule."
+                )
                 ret
             end
             success(h, result)

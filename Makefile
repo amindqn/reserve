@@ -5,7 +5,8 @@ build/server: $(SOURCES) salam.toml Makefile
 	mkdir -p build
 	awk '/^import / && !seen[$$0]++' $(SOURCES) > build/main.salam
 	awk '!/^import /' $(SOURCES) >> build/main.salam
-	salam build build/main.salam -o $@
+	salam build build/main.salam -o $@.new
+	mv -f $@.new $@
 run: dev
 dev: build
 	./build/server

@@ -5,6 +5,8 @@ extern:
     func sqlite3_bind_parameter_count(stmt: void*): int
 end
 
+const APPOINTMENT_ENDED := "unixepoch(finish)<=unixepoch()"
+
 mut draining := false
 mut active := atomic.NewI64(0)
 
