@@ -3,12 +3,33 @@ import net.router
 import env
 
 func handle(h: i64):
-    if http.Path(h) == "/api/v1/health":
-        http.Json(h, "{\"data\":{\"ok\":true},\"meta\":{}}")
+    http.SetHeader(h, "Cache-Control", "no-store")
+    http.SetHeader(h, "X-Content-Type-Options", "nosniff")
+    if not validRequest(h): ret end
+    path := http.Path(h)
+    method := http.Method(h)
+    if path == "/api/v1/health":
+        success(h, "{\"ok\":true}")
         ret
     end
-    http.SetStatus(h, 404)
-    http.Text(h, "Not found")
+    db := connect()
+    defer sqlite.Close(db)
+    if method == "POST" and
+        (path == "/api/v1/auth/register" or path == "/api/v1/auth/login" or
+            path == "/api/v1/auth/logout"):
+        auth(h, db, path)
+        ret
+    end
+    user := identity(h, db)
+    if user == "":
+        fail(h, 401, "UNAUTHORIZED", "Sign in first")
+        ret
+    end
+    if path == "/api/v1/auth/me" and method == "GET":
+        success(h, user)
+        ret
+    end
+    fail(h, 404, "NOT_FOUND", "Route not found")
 end
 
 func main:
@@ -19,5 +40,6 @@ func main:
     mut server := http.NewServer(env.GetInt("PORT", 8101) as int)
     http.SetHost(server, "127.0.0.1")
     http.Use(server, routes)
+    http.EnableAccessLog(server)
     http.Run(server)
 end

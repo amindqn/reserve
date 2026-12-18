@@ -53,5 +53,6 @@ func initialize():
     if query(db, "PRAGMA user_version") == "0":
         script(db, "database/migrations/001_accounts.sql")
     end
+    if env.GetBool("DEMO", false): seedAccounts(db) end
     sqlite.Close(db)
 end
