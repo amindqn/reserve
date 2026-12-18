@@ -1,0 +1,44 @@
+import db.sqlite
+import encoding.json
+
+include "../../../backend/features/scheduling/catalog.salam"
+include "../../components/controls.salam"
+include "../../../../packages/shared/collections.salam"
+
+pub func manage(db: sqlite.Database): str:
+    fields := controls.control("Day", "day", "date") + controls.control(
+        "Opens", "start", "time", "09:00"
+    ) + controls.control("Closes", "end", "time", "17:00")
+    mut content := "<h1>Manage schedule</h1><section><h2>Opening hours · UTC</h2>" + controls.form(
+        "availability", "<div class=filters>" + fields + "</div>", "Set hours"
+    ) + "<hr>" + controls.form(
+        "availability/close",
+        "<div class=filters>" + controls.control("Close a day", "day", "date") + "</div>",
+        "Close day",
+        "quiet"
+    ) + "</section>"
+    items := json.Items(catalog.services(db))
+    defer collections.releaseItems(items)
+    repeat items.Len() + 1 in i:
+        mut item := "{}"
+        if i > 0: item = items.Get(i - 1) end
+        id := controls.cell(item, "id")
+        inputs := controls.hidden("id", id) + controls.control(
+            "Service name", "name", "text", json.Get(
+                item, "name"
+            )
+        ) + controls.control("Minutes", "minutes", "number", controls.cell(
+            item, "minutes"
+        ), "min=15 max=480 step=15") + controls.control(
+            "Price in cents", "cents", "number", controls.cell(
+                item, "cents"
+            ), "min=0"
+        )
+        content += "<section>" + controls.form(
+            "services", "<div class=filters>" + inputs + "</div>", "Save service"
+        )
+        if id != "": content += controls.confirm("archive" + id, "Archive", controls.form("services/archive", controls.hidden("id", id), "Archive service", "danger")) end
+        content += "</section>"
+    end
+    ret content
+end

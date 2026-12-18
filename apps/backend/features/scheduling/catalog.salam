@@ -1,0 +1,33 @@
+import db.sqlite
+
+include "../../infrastructure/storage.salam"
+
+pub func services(db: sqlite.Database): str:
+    ret storage.query(
+        db,
+        "SELECT json_group_array(json_object('id',id,'name',name,'minutes',minutes,'cents',cents)) FROM services WHERE active=1"
+    )
+end
+
+pub func slots(db: sqlite.Database, day: str, service: str): str:
+    ret storage.query(
+        db,
+        "SELECT json_group_array(json_object('start',start,'finish',finish)) FROM (SELECT * FROM slots WHERE day=? AND service=? ORDER BY start)",
+        day,
+        service
+    )
+end
+
+pub func nextOpenDay(db: sqlite.Database): str:
+    ret storage.query(
+        db,
+        "SELECT coalesce(min(day),date('now')) FROM availability WHERE day>=date('now','+1 day')"
+    )
+end
+
+pub func availability(db: sqlite.Database): str:
+    ret storage.query(
+        db,
+        "SELECT json_group_array(json_object('day',day,'start',start,'end',end)) FROM (SELECT * FROM availability WHERE day>=date('now') ORDER BY day LIMIT 90)"
+    )
+end

@@ -1,0 +1,49 @@
+import db.sqlite
+
+include "../../http/request.salam"
+include "../../http/response.salam"
+include "../../infrastructure/storage.salam"
+
+pub func changeSchedule(h: i64, db: sqlite.Database, path: str):
+    mut result := ""
+    mut code := 200
+    id := request.field(h, "id")
+    if path == "/api/v1/services":
+        if id == "":
+            result = storage.query(
+                db,
+                "INSERT INTO services(name,minutes,cents) VALUES(?,?,?) RETURNING json_object('id',id)",
+                request.field(h, "name"),
+                request.field(h, "minutes"),
+                request.field(h, "cents")
+            )
+            code = 201
+        else:
+            result = storage.query(
+                db,
+                "UPDATE services SET name=?,minutes=?,cents=? WHERE id=? RETURNING '{}'",
+                request.field(h, "name"),
+                request.field(h, "minutes"),
+                request.field(h, "cents"),
+                id
+            )
+        end
+    else path == "/api/v1/services/archive": result = storage.query(db, "UPDATE services SET active=0 WHERE id=? RETURNING '{}'", id)
+    else path == "/api/v1/availability/close": result = storage.query(db, "DELETE FROM availability WHERE day=? RETURNING '{}'", request.field(h, "day"))
+    else:
+        result = storage.query(
+            db,
+            "INSERT INTO availability VALUES(?,?,?) ON CONFLICT(day) DO UPDATE SET start=excluded.start,end=excluded.end RETURNING '{}'",
+            request.field(h, "day"),
+            request.field(h, "start"),
+            request.field(h, "end")
+        )
+    end
+    if result == "":
+        response.fail(
+            h, 400, "VALIDATION_ERROR", "Check the name, price, duration or opening hours"
+        )
+        ret
+    end
+    response.success(h, result, code)
+end

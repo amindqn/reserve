@@ -1,0 +1,81 @@
+import db.sqlite
+import net.http
+
+include "records.salam"
+include "../../http/request.salam"
+include "../../http/response.salam"
+include "../../infrastructure/storage.salam"
+
+func statusConflict(h: i64, db: sqlite.Database, state: str, id: str):
+    if state == "completed":
+        finish := storage.query(
+            db,
+            "SELECT finish FROM appointments WHERE id=? AND status='confirmed' AND NOT (" +
+                records.APPOINTMENT_ENDED + ")",
+            id
+        )
+        if finish != "":
+            response.fail(
+                h,
+                409,
+                "APPOINTMENT_NOT_ENDED",
+                "You can complete this appointment after " + finish + " UTC."
+            )
+            ret
+        end
+    end
+    response.fail(
+        h,
+        409,
+        "CONFLICT",
+        "This appointment is no longer available to change. Refresh the schedule."
+    )
+end
+
+pub func book(h: i64, db: sqlite.Database, uid: str, role: str):
+    // One write statement holds SQLite's writer lock through slot selection and insertion.
+    result := storage.query(
+        db,
+        "INSERT INTO appointments(user_id,service,start,finish,cents,status) SELECT ?1,service,start,finish,cents,CASE WHEN ?4='admin' THEN 'confirmed' ELSE 'pending' END FROM slots WHERE service=?2 AND day=substr(?3,1,10) AND start=?3 RETURNING json_object('id',id,'status',status)",
+        uid,
+        request.field(h, "service"),
+        request.field(h, "start"),
+        role
+    )
+    if result == "":
+        response.fail(h, 409, "UNAVAILABLE", "This time is unavailable. Select another slot.")
+        ret
+    end
+    if request.isForm(h) and role != "admin":
+        http.Redirect(h, "/?saved=pending")
+        ret
+    end
+    response.success(h, result, 201)
+end
+
+pub func changeStatus(h: i64, db: sqlite.Database, uid: str, role: str):
+    state := request.field(h, "status")
+    id := request.field(h, "id")
+    if state != "cancelled" and state != "completed" and state != "confirmed":
+        response.fail(h, 400, "VALIDATION_ERROR", "Choose confirmed, cancelled or completed")
+        ret
+    end
+    if state != "cancelled" and role != "admin":
+        response.fail(h, 403, "FORBIDDEN", "Administrator required")
+        ret
+    end
+    result := storage.query(
+        db,
+        "UPDATE appointments SET status=?1 WHERE id=?2 AND (?3='admin' OR user_id=?4) AND ((status='pending' AND ?1 IN ('confirmed','cancelled')) OR (status='confirmed' AND (?1='cancelled' OR (?1='completed' AND " +
+            records.APPOINTMENT_ENDED + ")))) RETURNING '{}'",
+        state,
+        id,
+        role,
+        uid
+    )
+    if result == "":
+        statusConflict(h, db, state, id)
+        ret
+    end
+    response.success(h, result)
+end

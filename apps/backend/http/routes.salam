@@ -1,0 +1,45 @@
+import db.sqlite
+import encoding.json
+import net.http
+
+include "../features/appointments/bookings.salam"
+include "../features/appointments/records.salam"
+include "../features/scheduling/adminSchedule.salam"
+include "../features/scheduling/catalog.salam"
+include "response.salam"
+
+pub func dispatch(h: i64, db: sqlite.Database, user: str, path: str, method: str):
+    role := json.Get(user, "role")
+    uid := json.Get(user, "id")
+    if method == "GET":
+        if path == "/api/v1/services": response.success(h, catalog.services(db)) ret end
+        if path == "/api/v1/slots": response.success(h, catalog.slots(db, http.Query(h, "day"), http.Query(h, "service"))) ret end
+        if path == "/api/v1/appointments": response.success(h, records.appointments(h, db, user)) ret end
+        if path == "/api/v1/availability":
+            response.success(
+                h, catalog.availability(db)
+            )
+            ret
+        end
+    end
+    if method == "POST":
+        if path == "/api/v1/appointments":
+            bookings.book(h, db, uid, role)
+            ret
+        end
+        if path == "/api/v1/appointments/status":
+            bookings.changeStatus(h, db, uid, role)
+            ret
+        end
+        if path == "/api/v1/services" or path == "/api/v1/services/archive" or
+            path == "/api/v1/availability" or path == "/api/v1/availability/close":
+            if role != "admin":
+                response.fail(h, 403, "FORBIDDEN", "Administrator required")
+                ret
+            end
+            adminSchedule.changeSchedule(h, db, path)
+            ret
+        end
+    end
+    response.fail(h, 404, "NOT_FOUND", "Route not found")
+end

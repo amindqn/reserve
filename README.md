@@ -4,7 +4,7 @@ Manage one shared appointment calendar, services, opening hours and customer his
 
 ## Set up, seed and run Reserve
 
-Use Salam 0.7.6, SQLite 3.38+ with JSON functions, POSIX make and awk, and Python 3.10+ for black-box tests. Verified on macOS arm64.
+Use Salam 0.7.6, SQLite 3.38+ with JSON functions, make, and Python 3.10+ for black-box tests. Verified on macOS arm64.
 
 ### First run
 
@@ -50,9 +50,18 @@ DATABASE=reserve-demo.db PORT=8201 make run
 
 Open [the separate demo](http://127.0.0.1:8201/). The overrides apply only to those commands. See [.env.example](.env.example) for defaults. Set variables in the shell because the app does not load dotenv files. The server binds to loopback. `SECURE_COOKIE=1` requires HTTPS. Never seed a shared deployment.
 
+## Source layout
+
+- [main.salam](main.salam) starts the service. Salam resolves each module through native `include` paths.
+- [HTTP](apps/backend/http) handles requests, guards, responses and routing. [Infrastructure](apps/backend/infrastructure) opens SQLite and applies migrations.
+- [Backend features](apps/backend/features) group authentication and business logic. Scheduling covers services, opening hours and slots. Appointments own booking, history and status changes.
+- [Pages](apps/frontend/pages) compose [feature views](apps/frontend/features) using [controls and layout](apps/frontend/components). [Styles](apps/frontend/styles) contain the theme and CSS by responsibility.
+- [Shared helpers](packages/shared) release decoded JSON items. [Database](database) holds migrations, seeds and SQL assets.
+- [Unit tests](tests/unit) import production modules directly. [Integration tests](tests/integration) use temporary databases. [Browser checks](tests/browser.cjs) exercise the UI.
+
 ## Architecture
 
-Salam renders HTML on the server and handles same-origin forms and JSON in one executable. The frontend calls the same feature functions and POST routes as API clients. Make assembles source fragments into one compilation unit because multi-input compilation treats files separately. SQLite WAL, per-request connections, bound parameters and ordered user_version migrations keep state local. Sessions store SHA-256 token digests and expire after one day. Passwords use bcrypt cost 10.
+Salam renders HTML on the server and handles same-origin forms and JSON in one executable. The frontend calls the same feature functions and POST routes as API clients. SQLite WAL, per-request connections, bound parameters and ordered user_version migrations keep state local. Sessions store SHA-256 token digests and expire after one day. Passwords use bcrypt cost 10.
 
 ## API
 
@@ -62,7 +71,7 @@ GET services, availability, slots?day=YYYY-MM-DD&service=1 and appointments?q=&s
 
 ## Checks and boundaries
 
-Run `make format`, `make lint` (compile and check formatting), and `make test` (native Salam unit checks, isolated databases, live HTTP and shutdown). Optional UI test with Playwright for Node and Google Chrome installed: run `node tests/browser.cjs` against a running disposable seeded instance. Set URL for another port. This test changes demo data.
+Run `make format`, `make lint` (check types and formatting), and `make test` (native Salam unit checks, isolated databases, live HTTP and shutdown). Optional UI test with Playwright for Node and Google Chrome installed: run `node tests/browser.cjs` against a running disposable seeded instance. Set URL for another port. This test changes demo data.
 
 Customer requests start as pending and reserve the time immediately. An administrator can filter by pending and select Confirm or Cancel. Customers can cancel their own pending or confirmed reservations. Administrator bookings start confirmed. Existing appointments keep their status on upgrade.
 

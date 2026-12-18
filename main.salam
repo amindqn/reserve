@@ -1,0 +1,31 @@
+import env
+import net.http
+import net.router
+import time
+
+include "apps/backend/core/lifecycle.salam"
+include "apps/backend/http/dispatch.salam"
+include "apps/backend/infrastructure/migrations.salam"
+
+extern:
+    func signal(sig: int, handler: void*): void*
+end
+
+func main(): int:
+    migrations.initialize()
+    if env.Has("INIT_ONLY"): ret 0 end
+    mut routes := router.NewRouter()
+    router.SetFallback(routes, dispatch.handle)
+    mut server := http.NewServer(env.GetInt("PORT", 8101) as int)
+    http.SetHost(server, "127.0.0.1")
+    http.Use(server, routes)
+    http.EnableAccessLog(server)
+    signal(2, lifecycle.stopServer as void*)
+    signal(15, lifecycle.stopServer as void*)
+    if not http.RunBackground(server): ret 1 end
+    until not lifecycle.stopping():
+        time.Sleep(100)
+    end
+    lifecycle.waitForRequests()
+    ret 0
+end

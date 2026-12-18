@@ -1,0 +1,14 @@
+.slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(78px,1fr));
+  gap: 9px;
+}
+
+.slots button {
+  width: 100%;
+}
+
+.slot button:hover {
+  background: var(--accent);
+  color: var(--on);
+}

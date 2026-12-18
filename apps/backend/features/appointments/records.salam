@@ -1,0 +1,21 @@
+import db.sqlite
+import encoding.json
+import net.http
+
+include "../../infrastructure/storage.salam"
+
+pub const APPOINTMENT_ENDED := "unixepoch(finish)<=unixepoch()"
+
+pub func appointments(h: i64, db: sqlite.Database, user: str): str:
+    ret storage.query(
+        db,
+        "SELECT json_group_array(json_object('id',id,'name',name,'email',email,'start',start,'finish',finish,'ended'," +
+            APPOINTMENT_ENDED +
+            ",'status',status,'cents',cents)) FROM (SELECT p.*,s.name,u.email FROM appointments p JOIN users u ON u.id=p.user_id JOIN services s ON s.id=p.service WHERE (?1='admin' OR p.user_id=?2) AND (instr(lower(s.name||' '||u.email||' '||p.start),lower(?3))>0) AND (?4='' OR p.status=?4) ORDER BY start DESC LIMIT 20 OFFSET max(0,CAST(?5 AS INTEGER))*20)",
+        json.Get(user, "role"),
+        json.Get(user, "id"),
+        http.Query(h, "q"),
+        http.Query(h, "status"),
+        http.Query(h, "page")
+    )
+end

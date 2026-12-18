@@ -1,0 +1,77 @@
+import db.sqlite
+import encoding.json
+import net.http
+import str
+
+include "../../../backend/features/appointments/records.salam"
+include "../../components/controls.salam"
+include "../../components/pagination.salam"
+include "../../../../packages/shared/collections.salam"
+
+func appointmentActions(item: str, admin: bool): str:
+    state := controls.cell(item, "status")
+    id := controls.cell(item, "id")
+    mut buttons := ""
+    if state == "confirmed" or state == "pending":
+        buttons = controls.confirm(
+            "cancel" + id,
+            "Cancel",
+            controls.form(
+                "appointments/status",
+                controls.hidden("id", id) + controls.hidden("status", "cancelled"),
+                "Cancel appointment",
+                "danger"
+            )
+        )
+        if admin:
+            if state == "pending":
+                buttons += controls.form(
+                    "appointments/status",
+                    controls.hidden("id", id) + controls.hidden("status", "confirmed"),
+                    "Confirm"
+                )
+            else json.GetInt(item, "ended") == 0:
+                buttons += "<small>Complete after " + controls.cell(item, "finish") + " UTC</small>"
+            else:
+                buttons += controls.form(
+                    "appointments/status",
+                    controls.hidden("id", id) + controls.hidden("status", "completed"),
+                    "Complete",
+                    "quiet"
+                )
+            end
+        end
+    end
+    ret buttons
+end
+
+pub func history(h: i64, db: sqlite.Database, user: str): str:
+    items := json.Items(records.appointments(h, db, user))
+    defer collections.releaseItems(items)
+    admin := json.Get(user, "role") == "admin"
+    mut rows := ""
+    repeat items.Len() in i:
+        item := items.Get(i)
+        state := controls.cell(item, "status")
+        buttons := appointmentActions(item, admin)
+        rows += "<tr><td>" + controls.cell(item, "start") + " – " + str.Substr(
+            controls.cell(item, "finish"), 11, 5
+        ) + "</td><td>" + controls.cell(item, "name") + "<br><small>" + controls.cell(
+            item, "email"
+        ) + "</small></td><td>" + controls.cell(
+            item, "cents"
+        ) + "¢</td><td><span class='tag " + state + "'>" + state +
+            "</span></td><td><div class=row>" + buttons + "</div></td></tr>"
+    end
+    if rows == "": rows = "<tr><td class=empty colspan=5>No appointments found</td></tr>" end
+    search := http.Query(h, "q")
+    status := http.Query(h, "status")
+    filters := "<form class=filters><input aria-label=Search name=q placeholder='Service, date or email' value='" +
+        controls.esc(search) +
+        "'><select aria-label=Status name=status><option value=''>All states</option><option>pending</option><option>confirmed</option><option>cancelled</option><option>completed</option></select><button>Filter</button></form>"
+    ret "<section id=schedule><h2>Schedule · UTC " + controls.esc(status) + "</h2>" + filters +
+        "<div class=scroll><table><thead><tr><th>Time</th><th>Service / Customer</th><th>Price</th><th>Status</th><th>Actions</th></tr></thead><tbody>" +
+        rows + "</tbody></table></div>" + pagination.pager(
+            h, controls.hidden("q", search) + controls.hidden("status", status), items.Len()
+        ) + "</section>"
+end

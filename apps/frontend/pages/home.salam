@@ -1,0 +1,30 @@
+import db.sqlite
+import encoding.json
+import net.http
+
+include "../components/shell.salam"
+include "../features/appointments/booking.salam"
+include "../features/appointments/schedule.salam"
+include "../features/scheduling/management.salam"
+
+pub func workspace(h: i64, db: sqlite.Database, user: str):
+    mut nav := "<a href='/'>Calendar</a><a href='/#schedule'>Schedule</a>"
+    mut title := "My appointments"
+    admin := json.Get(user, "role") == "admin"
+    if admin:
+        title = "Team schedule"
+        nav += "<a href='/?manage=1'>Manage</a>"
+        if http.Query(h, "manage") == "1":
+            shell.layout(h, user, nav, management.manage(db))
+            ret
+        end
+    end
+    shell.layout(
+        h,
+        user,
+        nav,
+        "<h1>" + title + "</h1>" + booking.calendar(
+            h, db, admin
+        ) + schedule.history(h, db, user)
+    )
+end
