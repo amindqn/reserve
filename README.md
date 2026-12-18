@@ -24,10 +24,12 @@ Salam renders HTML on the server and handles same-origin forms and JSON in one e
 
 Prefix paths with `/api/v1/`. GET health is public. POST auth/register or auth/login with JSON email and password (10–72 bytes). Keep the reserve_sid cookie for GET auth/me and POST auth/logout (send {}). Responses contain data/meta or error.code, message and details. Page numbers start at zero. Browser forms require a matching local Origin. JSON requests are capped at 64 KiB.
 
-GET services, availability, slots?day=YYYY-MM-DD&service=1 and appointments?q=&status=&page=0. POST appointments with service and start from slots. POST appointments/status with id and status (cancelled or completed). Admins POST services with name, minutes, cents and optional id, services/archive with id, availability with day, start and end (HH:MM), or availability/close with day.
+GET services, availability, slots?day=YYYY-MM-DD&service=1 and appointments?q=&status=&page=0. POST appointments with service and start from slots. POST appointments/status with id and status (confirmed, cancelled or completed). Admins POST services with name, minutes, cents and optional id, services/archive with id, availability with day, start and end (HH:MM), or availability/close with day.
 
 ## Checks and boundaries
 
 Run `make format`, `make lint` (compile and check formatting), and `make test` (native Salam unit checks, isolated databases, live HTTP and shutdown). Optional UI test with Playwright for Node and Google Chrome installed: run `node tests/browser.cjs` against a running disposable seeded instance. Set URL for another port. This test changes demo data.
+
+Customer requests start as pending and reserve the time immediately. An administrator can filter by pending and select Confirm or Cancel. Customers can cancel their own pending or confirmed reservations. Administrator bookings start confirmed. Existing appointments keep their status on upgrade.
 
 All times are UTC. One opening window per date, 15-minute increments, one shared resource. Changes to opening hours leave confirmed bookings intact. The same SQL view computes available slots and supplies the atomic INSERT, backed by a validation trigger. Only seeded administrators can manage the calendar. Completion requires the appointment to have ended. Local assessment build. No TLS termination, distributed rate limiting, or hosted deployment configuration. The request size check occurs after the Salam HTTP parser. Use a request-limiting reverse proxy and configure trusted origins before public deployment.

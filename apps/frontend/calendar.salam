@@ -3,7 +3,13 @@ import net.http
 import encoding.json
 import str
 
-func calendar(h: i64, db: sqlite.Database): str:
+func calendar(h: i64, db: sqlite.Database, admin: bool): str:
+    mut action := "Request "
+    mut note := "<p>Your time is held while you wait for admin confirmation.</p>"
+    if admin:
+        action = "Book "
+        note = ""
+    end
     all := json.Items(services(db))
     defer releaseItems(all)
     if all.Len() == 0: ret "<section>No active services. Ask an administrator to add one.</section>" end
@@ -36,12 +42,12 @@ func calendar(h: i64, db: sqlite.Database): str:
             form(
                 "appointments",
                 hidden("service", selected) + hidden("start", start),
-                "Book " + esc(start) + " UTC"
+                action + esc(start) + " UTC"
             )
         )
     end
     if list == "": list = "<p>No open times. Try another date.</p>" end
-    ret "<section><h2>Book an appointment</h2><form class=filters>" + fields +
+    ret "<section><h2>Book an appointment</h2>" + note + "<form class=filters>" + fields +
         "<button>Find times</button></form><div class='slots slot'>" + list + "</div></section>"
 end
 
@@ -54,7 +60,7 @@ func history(h: i64, db: sqlite.Database, user: str): str:
         state := cell(item, "status")
         id := cell(item, "id")
         mut buttons := ""
-        if state == "confirmed":
+        if state == "confirmed" or state == "pending":
             buttons = confirm(
                 "cancel" + id,
                 "Cancel",
@@ -66,7 +72,13 @@ func history(h: i64, db: sqlite.Database, user: str): str:
                 )
             )
             if json.Get(user, "role") == "admin":
-                if json.GetInt(item, "ended") == 0:
+                if state == "pending":
+                    buttons += form(
+                        "appointments/status",
+                        hidden("id", id) + hidden("status", "confirmed"),
+                        "Confirm"
+                    )
+                else json.GetInt(item, "ended") == 0:
                     buttons += "<small>Complete after " + cell(item, "finish") + " UTC</small>"
                 else:
                     buttons += form(
@@ -92,7 +104,7 @@ func history(h: i64, db: sqlite.Database, user: str): str:
     status := http.Query(h, "status")
     filters := "<form class=filters><input aria-label=Search name=q placeholder='Service, date or email' value='" +
         esc(search) +
-        "'><select aria-label=Status name=status><option value=''>All states</option><option>confirmed</option><option>cancelled</option><option>completed</option></select><button>Filter</button></form>"
+        "'><select aria-label=Status name=status><option value=''>All states</option><option>pending</option><option>confirmed</option><option>cancelled</option><option>completed</option></select><button>Filter</button></form>"
     ret "<section id=schedule><h2>Schedule · UTC " + esc(status) + "</h2>" + filters +
         "<div class=scroll><table><thead><tr><th>Time</th><th>Service / Customer</th><th>Price</th><th>Status</th><th>Actions</th></tr></thead><tbody>" +
         rows + "</tbody></table></div>" + pager(
@@ -145,5 +157,12 @@ func workspace(h: i64, db: sqlite.Database, user: str):
             ret
         end
     end
-    layout(h, user, nav, "<h1>" + title + "</h1>" + calendar(h, db) + history(h, db, user))
+    layout(
+        h,
+        user,
+        nav,
+        "<h1>" + title + "</h1>" + calendar(
+            h, db, json.Get(user, "role") == "admin"
+        ) + history(h, db, user)
+    )
 end

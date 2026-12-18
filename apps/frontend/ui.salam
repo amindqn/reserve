@@ -70,6 +70,9 @@ end
 func layout(h: i64, user: str, nav: str, content: str, refresh: bool = false):
     mut notice := ""
     if http.Query(h, "saved") == "1": notice = "<aside role=status>Changes saved</aside>" end
+    if http.Query(h, "saved") == "pending":
+        notice = "<aside role=status>Appointment requested. Waiting for admin confirmation.</aside>"
+    end
     header := "<header><nav>" + brand() + nav + "<small>" + cell(user, "email") + "</small>" + form(
         "auth/logout", "", "Sign out", "quiet"
     ) + "</nav></header>"

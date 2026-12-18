@@ -1,8 +1,7 @@
 func test_availability():
     db := sqlite.Open(":memory:")
     defer sqlite.Close(db)
-    script(db,"database/migrations/001_accounts.sql")
-    script(db,"database/migrations/002_schedule.sql")
+    migrate(db)
     sqlite.Exec(db,"INSERT INTO services(name,minutes,cents) VALUES('Visit',30,100); INSERT INTO availability VALUES('2099-01-01','09:00','09:45')")
     testing.Assert(query(db,"SELECT count(*) FROM slots") == "2")
     testing.Assert(query(db,"SELECT max(finish) FROM slots") == "2099-01-01 09:45")
@@ -11,8 +10,7 @@ end
 func test_price_and_duration():
     db := sqlite.Open(":memory:")
     defer sqlite.Close(db)
-    script(db,"database/migrations/001_accounts.sql")
-    script(db,"database/migrations/002_schedule.sql")
+    migrate(db)
     testing.Assert(sqlite.Exec(db,"INSERT INTO services(name,minutes,cents) VALUES('Visit',29,100)") != 0)
     testing.Assert(sqlite.Exec(db,"INSERT INTO services(name,minutes,cents) VALUES('Visit',30,-1)") != 0)
 end

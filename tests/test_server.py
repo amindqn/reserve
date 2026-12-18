@@ -132,3 +132,25 @@ class Server(unittest.TestCase):
         self.api(path,action,token)
         self.api(path,action,token,409)
         self.assertEqual(self.api('appointments?status=completed',cookie=token)[0]['data'][0]['id'],1)
+
+    def test_customer_booking_requires_approval(self):
+        from datetime import datetime, timedelta, timezone
+        day = (datetime.now(timezone.utc)+timedelta(days=5)).date().isoformat()
+        customer, admin = self.login('demo@example.test'), self.login()
+        booking = dict(service=1, start=day+' 10:00', status='confirmed')
+        created = self.api('appointments',booking,customer,201)[0]['data']
+        self.assertEqual(created.get('status'),'pending')
+        pending = self.api('appointments?status=pending',cookie=admin)[0]['data']
+        self.assertIn(created['id'],[item['id'] for item in pending])
+        self.api('appointments',booking,admin,409)
+        path = 'appointments/status'
+        approval = dict(id=created['id'],status='confirmed')
+        self.api(path,approval,customer,403)
+        self.api(path,dict(approval,status='completed'),admin,409)
+        self.api(path,approval,admin)
+        self.api(path,approval,admin,409)
+        history = self.api('appointments?status=confirmed',cookie=customer)[0]['data']
+        self.assertIn(created['id'],[item['id'] for item in history])
+        self.api(path,dict(approval,status='cancelled'),customer)
+        direct = self.api('appointments',booking,admin,201)[0]['data']
+        self.assertEqual(direct['status'],'confirmed')

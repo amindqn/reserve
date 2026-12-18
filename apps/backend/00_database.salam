@@ -43,13 +43,18 @@ func script(db: sqlite.Database, file: str):
     end
 end
 
-func initialize():
-    db := connect()
-    sqlite.Exec(db, "PRAGMA journal_mode=WAL;")
+func migrate(db: sqlite.Database):
     if query(db, "PRAGMA user_version") == "0":
         script(db, "database/migrations/001_accounts.sql")
     end
     if query(db, "PRAGMA user_version") == "1": script(db, "database/migrations/002_schedule.sql") end
+    if query(db, "PRAGMA user_version") == "2": script(db, "database/migrations/003_approval.sql") end
+end
+
+func initialize():
+    db := connect()
+    sqlite.Exec(db, "PRAGMA journal_mode=WAL;")
+    migrate(db)
     if env.GetBool("DEMO", false) and query(db, "SELECT count(*) FROM users") == "0":
         seedAccounts(db)
         script(db, "database/seeds/demo.sql")
