@@ -28,6 +28,6 @@ GET services, availability, slots?day=YYYY-MM-DD&service=1 and appointments?q=&s
 
 ## Checks and boundaries
 
-Run `make format`, `make lint` (compile and check formatting), and `make test` (isolated temporary databases, live HTTP and shutdown). Optional UI test with Playwright for Node and Google Chrome installed: run `node tests/browser.cjs` against a running disposable seeded instance. Set URL for another port. This test changes demo data.
+Run `make format`, `make lint` (compile and check formatting), and `make test` (native Salam unit checks, isolated databases, live HTTP and shutdown). Optional UI test with Playwright for Node and Google Chrome installed: run `node tests/browser.cjs` against a running disposable seeded instance. Set URL for another port. This test changes demo data.
 
 All times are UTC. One opening window per date, 15-minute increments, one shared resource. Changes to opening hours leave confirmed bookings intact. The same SQL view computes available slots and supplies the atomic INSERT, backed by a validation trigger. Only seeded administrators can manage the calendar. Completion requires the appointment to have ended. Local assessment build. No TLS termination, distributed rate limiting, or hosted deployment configuration. The request size check occurs after the Salam HTTP parser. Use a request-limiting reverse proxy and configure trusted origins before public deployment.
