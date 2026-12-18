@@ -22,7 +22,7 @@ Salam renders HTML on the server and handles same-origin forms and JSON in one e
 
 ## API
 
-Prefix paths with `/api/v1/`. GET health is public. POST auth/register or auth/login with JSON email and password (10–72 bytes). Keep the sid cookie for GET auth/me and POST auth/logout (send {}). Responses contain data/meta or error.code, message and details. Page numbers start at zero. Browser forms require a matching local Origin. JSON requests are capped at 64 KiB.
+Prefix paths with `/api/v1/`. GET health is public. POST auth/register or auth/login with JSON email and password (10–72 bytes). Keep the reserve_sid cookie for GET auth/me and POST auth/logout (send {}). Responses contain data/meta or error.code, message and details. Page numbers start at zero. Browser forms require a matching local Origin. JSON requests are capped at 64 KiB.
 
 GET services, availability, slots?day=YYYY-MM-DD&service=1 and appointments?q=&status=&page=0. POST appointments with service and start from slots. POST appointments/status with id and status (cancelled or completed). Admins POST services with name, minutes, cents and optional id, services/archive with id, availability with day, start and end (HH:MM), or availability/close with day.
 

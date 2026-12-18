@@ -7,6 +7,8 @@ end
 
 const APPOINTMENT_ENDED := "unixepoch(finish)<=unixepoch()"
 
+const SESSION_COOKIE := "reserve_sid"
+
 mut draining := false
 mut active := atomic.NewI64(0)
 
