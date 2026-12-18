@@ -21,6 +21,14 @@ func handle(h: i64):
         ret
     end
     user := identity(h, db)
+    if path == "/" and method == "GET":
+        if user == "":
+            loginPage(h)
+        else:
+            workspace(h, db, user)
+        end
+        ret
+    end
     if user == "":
         fail(h, 401, "UNAUTHORIZED", "Sign in first")
         ret

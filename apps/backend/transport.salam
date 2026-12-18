@@ -25,6 +25,10 @@ func success(h: i64, data: str, status: int = 200):
         fail(h, 500, "DATABASE", "Unable to complete request")
         ret
     end
+    if isForm(h):
+        http.Redirect(h, "/?saved=1")
+        ret
+    end
     http.SetStatus(h, status)
     http.Json(h, "{\"data\":" + data + ",\"meta\":{}}")
 end
@@ -64,4 +68,8 @@ func validRequest(h: i64): bool:
     ) and origin != "" and not str.Contains(http.Body(h), "%00"): ret true end
     fail(h, 400, "VALIDATION_ERROR", "Invalid request body")
     ret false
+end
+
+func isForm(h: i64): bool:
+    ret str.StartsWith(http.Header(h, "Content-Type"), "application/x-www-form-urlencoded")
 end
