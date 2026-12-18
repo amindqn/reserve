@@ -2,19 +2,53 @@
 
 Manage one shared appointment calendar, services, opening hours and customer history. Administrators can edit services, archive them and close dates.
 
-## Local use
+## Set up, seed and run Reserve
 
 Use Salam 0.7.6, SQLite 3.38+ with JSON functions, POSIX make and awk, and Python 3.10+ for black-box tests. Verified on macOS arm64.
 
+### First run
+
+Open a terminal in the folder containing `reserve/`. If you are already in the repository root next to `Makefile`, skip the `cd` line. Check that `salam --version` reports `0.7.6` before continuing.
+
 ```sh
-make setup       # compile and migrate
-make seed        # optional, empty development database only
-make run         # or make dev · http://127.0.0.1:8101
+cd reserve
+make setup
+make seed
+make run
 ```
 
-Run from this directory. `make build` produces `build/server`. Run `./build/server` here so SQL and CSS files resolve. Stop with Ctrl+C. Export variables in the shell, e.g. `PORT=8201 DATABASE=local.db make dev`. See .env.example for defaults. No automatic dotenv loading. SECURE_COOKIE=1 requires HTTPS. The default local server binds only to loopback.
+1. **Set up** with `make setup`. It builds `build/server`, creates `reserve.db` if needed and applies pending SQLite migrations. No separate database server is required.
+2. **Seed** with `make seed` for a local demo. Skip this step to start without sample data. Seeding only runs when the database has no users. It does not reset existing accounts or passwords.
+3. **Run** with `make run` (also available as `make dev`). Leave the terminal open. One process serves both the web interface and the API.
 
-On a fresh demo database sign in as **admin@example.test** or **demo@example.test** with **Demo-pass-42**. Never seed a shared deployment. If users already exist, use a separate DATABASE for the demo.
+Open [Reserve](http://127.0.0.1:8101/). To check the server, visit [the health endpoint](http://127.0.0.1:8101/api/v1/health) and look for `"ok":true`.
+
+### Demo sign-in
+
+| Account | Email | Password |
+| --- | --- | --- |
+| Administrator | `admin@example.test` | `Demo-pass-42` |
+| Customer | `demo@example.test` | `Demo-pass-42` |
+
+The demo includes three services, 14 days of opening hours and one confirmed appointment. Sign in as the customer to request a new appointment, then as the administrator to confirm it.
+
+### Stop and restart
+
+Press **Ctrl+C** in the server terminal. To restart with your saved data, run `make run` from the repository root. You can run all three projects together in separate terminals.
+
+To build without starting the server, run `make build`. Run `./build/server` from the repository root so the SQL and CSS files resolve.
+
+### Optional separate demo database
+
+If your database already contains users, choose a fresh filename for a separate demo. Run these commands from the repository root. The alternate port lets both instances run at once.
+
+```sh
+DATABASE=reserve-demo.db make setup
+DATABASE=reserve-demo.db make seed
+DATABASE=reserve-demo.db PORT=8201 make run
+```
+
+Open [the separate demo](http://127.0.0.1:8201/). The overrides apply only to those commands. See [.env.example](.env.example) for defaults. Set variables in the shell because the app does not load dotenv files. The server binds to loopback. `SECURE_COOKIE=1` requires HTTPS. Never seed a shared deployment.
 
 ## Architecture
 
