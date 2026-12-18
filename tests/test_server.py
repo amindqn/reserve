@@ -30,3 +30,9 @@ class Server(unittest.TestCase):
     def test_health(self):
         with urlopen(self.url+'/api/v1/health') as response:
             self.assertTrue(json.load(response)['data']['ok'])
+
+    def test_database(self):
+        import sqlite3
+        with sqlite3.connect(self.env['DATABASE']) as db:
+            self.assertGreaterEqual(db.execute('pragma user_version').fetchone()[0], 1)
+            self.assertEqual(db.execute('pragma foreign_key_check').fetchall(), [])

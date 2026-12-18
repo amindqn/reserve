@@ -12,6 +12,8 @@ func handle(h: i64):
 end
 
 func main:
+    initialize()
+    if env.Has("INIT_ONLY"): ret end
     mut routes := router.NewRouter()
     router.SetFallback(routes, handle)
     mut server := http.NewServer(env.GetInt("PORT", 8101) as int)
