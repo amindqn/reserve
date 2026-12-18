@@ -4,7 +4,7 @@ Manage one shared appointment calendar, services, opening hours and customer his
 
 ## Local use
 
-Use Salam 0.7.6, SQLite 3.38+ with JSON functions, POSIX make and awk, and Python 3.10+ for black-box tests. Verified on macOS arm64. 
+Use Salam 0.7.6, SQLite 3.38+ with JSON functions, POSIX make and awk, and Python 3.10+ for black-box tests. Verified on macOS arm64.
 
 ```sh
 make setup       # compile and migrate

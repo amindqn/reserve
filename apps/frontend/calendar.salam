@@ -5,6 +5,7 @@ import str
 
 func calendar(h: i64, db: sqlite.Database): str:
     all := json.Items(services(db))
+    defer releaseItems(all)
     if all.Len() == 0: ret "<section>No active services. Ask an administrator to add one.</section>" end
     mut selected := http.Query(h, "service")
     if selected == "": selected = json.Get(all.Get(0), "id") end
@@ -25,6 +26,7 @@ func calendar(h: i64, db: sqlite.Database): str:
         "Date · UTC", "day", "date", day
     )
     times := json.Items(slots(db, day, selected))
+    defer releaseItems(times)
     mut list := ""
     repeat times.Len() in i:
         start := json.Get(times.Get(i), "start")
@@ -45,6 +47,7 @@ end
 
 func history(h: i64, db: sqlite.Database, user: str): str:
     items := json.Items(appointments(h, db, user))
+    defer releaseItems(items)
     mut rows := ""
     repeat items.Len() in i:
         item := items.Get(i)
@@ -106,6 +109,7 @@ func manage(db: sqlite.Database): str:
         "quiet"
     ) + "</section>"
     items := json.Items(services(db))
+    defer releaseItems(items)
     repeat items.Len() + 1 in i:
         mut item := "{}"
         if i > 0: item = items.Get(i - 1) end

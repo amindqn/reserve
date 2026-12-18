@@ -33,6 +33,7 @@ func handle(h: i64):
         ret
     end
     user := identity(h, db)
+    defer releaseResult(user)
     if path == "/" and method == "GET":
         if user == "":
             loginPage(h)
