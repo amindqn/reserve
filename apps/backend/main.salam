@@ -1,8 +1,20 @@
 import net.http
 import net.router
 import env
+import atomic
+import time
+
+func stopServer(_sig: int):
+    draining = true
+end
 
 func handle(h: i64):
+    atomic.Add(active, 1)
+    defer atomic.Add(active, -1)
+    if draining:
+        fail(h, 503, "STOPPING", "Server shutting down")
+        ret
+    end
     http.SetHeader(h, "Cache-Control", "no-store")
     http.SetHeader(h, "X-Content-Type-Options", "nosniff")
     if not validRequest(h): ret end
@@ -40,14 +52,24 @@ func handle(h: i64):
     domain(h, db, user, path, method)
 end
 
-func main:
+func main(): int:
     initialize()
-    if env.Has("INIT_ONLY"): ret end
+    if env.Has("INIT_ONLY"): ret 0 end
     mut routes := router.NewRouter()
     router.SetFallback(routes, handle)
     mut server := http.NewServer(env.GetInt("PORT", 8101) as int)
     http.SetHost(server, "127.0.0.1")
     http.Use(server, routes)
     http.EnableAccessLog(server)
-    http.Run(server)
+    signal(2, stopServer as void*)
+    signal(15, stopServer as void*)
+    if not http.RunBackground(server): ret 1 end
+    until not draining:
+        time.Sleep(100)
+    end
+    until atomic.Load(active) > 0:
+        time.Sleep(25)
+    end
+    time.Sleep(50)
+    ret 0
 end

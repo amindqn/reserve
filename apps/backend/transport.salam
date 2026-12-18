@@ -13,6 +13,14 @@ end
 
 func fail(h: i64, status: int, code: str, message: str):
     http.SetStatus(h, status)
+    if isForm(h):
+        document(
+            h,
+            "<main class=auth><section role=alert><h1>Unable to save</h1><p>" + esc(message) +
+                "</p><a href='/'>Return to dashboard</a></section></main>"
+        )
+        ret
+    end
     http.Json(
         h,
         "{\"error\":{\"code\":" + json.Str(code) + ",\"message\":" + json.Str(message) +

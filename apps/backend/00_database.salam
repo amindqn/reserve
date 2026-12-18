@@ -3,10 +3,6 @@ import env
 import io
 import os
 
-extern:
-    func sqlite3_bind_parameter_count(stmt: void*): int
-end
-
 func connect(): sqlite.Database:
     db := sqlite.Open(env.GetOr("DATABASE", "reserve.db"))
     if not sqlite.Ok(db) or sqlite.Exec(

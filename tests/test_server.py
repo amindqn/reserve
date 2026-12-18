@@ -26,7 +26,10 @@ class Server(unittest.TestCase):
     @classmethod
     def stop(cls):
         cls.proc.terminate()
-        cls.proc.wait(timeout=5)
+        try:
+            assert cls.proc.wait(timeout=5) == 0
+        finally:
+            if cls.proc.poll() is None: cls.proc.kill()
 
     def test_health(self):
         with urlopen(self.url+'/api/v1/health') as response:
@@ -98,3 +101,11 @@ class Server(unittest.TestCase):
         self.api('appointments/status',dict(cancel,status='completed'),user,403)
         self.api('appointments/status',cancel,user)
         self.assertEqual(len(self.api(path,cookie=user)[0]['data']),6)
+
+    def test_mobile_entry_and_escaping(self):
+        token = self.login()
+        with urlopen(Request(self.url+'/?q=%3Cscript%3E',headers={'Cookie':token})) as page:
+            html = page.read().decode()
+            self.assertIn('viewport',html)
+            self.assertNotIn('<script>',html)
+            self.assertIn('&lt;script&gt;',html)
